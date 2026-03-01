@@ -91,15 +91,22 @@ model OrgInvitation {
 // ── AI Models ────────────────────────────────────────────────────────────────
 
 model AIModel {
-  id          String   @id @default(uuid())
-  name        String
-  provider    String
-  modality    String   @default("text-to-text")
-  description String?
-  costPerRun  Decimal  @map("cost_per_run") @db.Decimal(10, 2)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  name          String
+  provider      String
+  modality      String   @default("text-to-text")
+  mode          String   @default("batch") // "batch" | "interactive"
+  description   String?
+  tags          String[] @default([])
+  costPerRun    Decimal  @map("cost_per_run") @db.Decimal(10, 2)
+  creditsPerMin Decimal? @map("credits_per_min") @db.Decimal(10, 2)
+  year          Int?
+  licenseType   String?  @map("license_type")
+  isPublic      Boolean  @default(true) @map("is_public")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   jobs      Job[]
   favorites UserFavorite[]

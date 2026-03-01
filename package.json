@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "main": "index.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "postinstall": "prisma generate"
+  },
   "prisma": {
     "schema": "schema.prisma",
     "seed": "npx tsx seed.ts"

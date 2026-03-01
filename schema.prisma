@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Users & Auth ─────────────────────────────────────────────────────────────
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String?
+  name        String?
+  systemAdmin Boolean  @default(false) @map("system_admin")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  oauthAccounts OAuthAccount[]
+  memberships   OrgMembership[]
+  jobs          Job[]
+  creditLedger  CreditLedger[]
+  favorites     UserFavorite[]
+  comments      JobComment[]
+
+  @@map("users")
+}
+
+model OAuthAccount {
+  id         String @id @default(uuid())
+  userId     String @map("user_id")
+  provider   String
+  providerId String @map("provider_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@map("oauth_accounts")
+}
+
+// ── Organizations ────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships OrgMembership[]
+  invitations OrgInvitation[]
+  jobs        Job[]
+
+  @@map("organizations")
+}
+
+enum OrgRole {
+  owner
+  admin
+  member
+}
+
+model OrgMembership {
+  id     String  @id @default(uuid())
+  userId String  @map("user_id")
+  orgId  String  @map("org_id")
+  role   OrgRole @default(member)
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@map("org_memberships")
+}
+
+model OrgInvitation {
+  id        String   @id @default(uuid())
+  orgId     String   @map("org_id")
+  token     String   @unique @default(uuid())
+  role      OrgRole  @default(member)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("org_invitations")
+}
+
+// ── AI Models ────────────────────────────────────────────────────────────────
+
+model AIModel {
+  id          String   @id @default(uuid())
+  name        String
+  provider    String
+  modality    String   @default("text-to-text")
+  description String?
+  costPerRun  Decimal  @map("cost_per_run") @db.Decimal(10, 2)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  jobs      Job[]
+  favorites UserFavorite[]
+
+  @@map("ai_models")
+}
+
+model UserFavorite {
+  id      String @id @default(uuid())
+  userId  String @map("user_id")
+  modelId String @map("model_id")
+
+  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model AIModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, modelId])
+  @@map("user_favorites")
+}
+
+// ── Jobs ─────────────────────────────────────────────────────────────────────
+
+enum JobStatus {
+  pending
+  queued
+  running
+  completed
+  failed
+  cancelled
+}
+
+model Job {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  orgId          String?   @map("org_id")
+  modelId        String    @map("model_id")
+  status         JobStatus @default(pending)
+  inputPayload   Json      @map("input_payload")
+  resultPayload  Json?     @map("result_payload")
+  creditCost     Decimal   @map("credit_cost") @db.Decimal(10, 2)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  startedAt      DateTime? @map("started_at")
+  completedAt    DateTime? @map("completed_at")
+
+  user     User          @relation(fields: [userId], references: [id])
+  org      Organization? @relation(fields: [orgId], references: [id])
+  model    AIModel       @relation(fields: [modelId], references: [id])
+  ledger   CreditLedger[]
+  comments JobComment[]
+
+  @@map("jobs")
+}
+
+// ── Credits ──────────────────────────────────────────────────────────────────
+
+enum CreditTxType {
+  PURCHASE
+  ADMIN_GRANT
+  JOB_RESERVE
+  JOB_SETTLE
+  JOB_REFUND
+}
+
+model CreditLedger {
+  id          String       @id @default(uuid())
+  userId      String       @map("user_id")
+  type        CreditTxType
+  amount      Decimal      @db.Decimal(10, 2)
+  description String?
+  jobId       String?      @map("job_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+  job  Job? @relation(fields: [jobId], references: [id])
+
+  @@map("credit_ledger")
+}
+
+// ── Collaboration ────────────────────────────────────────────────────────────
+
+model JobComment {
+  id        String   @id @default(uuid())
+  jobId     String   @map("job_id")
+  userId    String   @map("user_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("job_comments")
+}

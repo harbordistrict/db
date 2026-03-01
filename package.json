@@ -1,0 +1,19 @@
+{
+  "name": "@harbor/db",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "prisma": {
+    "schema": "schema.prisma",
+    "seed": "npx tsx seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.14.0"
+  },
+  "devDependencies": {
+    "prisma": "^5.14.0",
+    "tsx": "^4.10.0",
+    "typescript": "^5.4.0"
+  }
+}

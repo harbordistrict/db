@@ -92,22 +92,31 @@ model OrgInvitation {
 // ── AI Models ────────────────────────────────────────────────────────────────
 
 model AIModel {
-  id            String   @id @default(uuid())
-  slug          String   @unique
-  name          String
-  provider      String
-  modality      String   @default("text-to-text")
-  mode          String   @default("batch") // "batch" | "interactive"
-  description   String?
-  tags          String[] @default([])
-  costPerRun    Decimal  @map("cost_per_run") @db.Decimal(10, 2)
-  creditsPerMin Decimal? @map("credits_per_min") @db.Decimal(10, 2)
-  year          Int?
-  licenseType   String?  @map("license_type")
-  isPublic      Boolean  @default(true) @map("is_public")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  name            String
+  provider        String
+  mode            String   @default("batch") // "batch" | "interactive"
+  description     String?
+  longDescription String?  @map("long_description")
+  tags            String[] @default([])
+  inputs          Json     @default("[]")
+  params          Json     @default("[]")
+  outputs         Json     @default("[]")
+  examples        Json     @default("[]")
+  runtimeConfig   Json?    @map("runtime_config")
+  costPerRun      Decimal  @map("cost_per_run") @db.Decimal(10, 2)
+  creditsPerMin   Decimal? @map("credits_per_min") @db.Decimal(10, 2)
+  version         String?
+  year            Int?
+  licenseType     String?  @map("license_type")
+  websiteUrl      String?  @map("website_url")
+  paperUrl        String?  @map("paper_url")
+  huggingfaceUrl  String?  @map("huggingface_url")
+  isPublic        Boolean  @default(true) @map("is_public")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   jobs      Job[]
   favorites UserFavorite[]
@@ -139,17 +148,21 @@ enum JobStatus {
 }
 
 model Job {
-  id             String    @id @default(uuid())
-  userId         String    @map("user_id")
-  orgId          String?   @map("org_id")
-  modelId        String    @map("model_id")
-  status         JobStatus @default(pending)
-  inputPayload   Json      @map("input_payload")
-  resultPayload  Json?     @map("result_payload")
-  creditCost     Decimal   @map("credit_cost") @db.Decimal(10, 2)
-  createdAt      DateTime  @default(now()) @map("created_at")
-  startedAt      DateTime? @map("started_at")
-  completedAt    DateTime? @map("completed_at")
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  orgId           String?   @map("org_id")
+  modelId         String    @map("model_id")
+  status          JobStatus @default(pending)
+  inputPayload    Json      @map("input_payload")
+  resultPayload   Json?     @map("result_payload")
+  creditCost      Decimal   @map("credit_cost") @db.Decimal(10, 2)
+  actualCredits   Decimal?  @map("actual_credits") @db.Decimal(10, 2)
+  runtimeSeconds  Int?      @map("runtime_seconds")
+  errorMessage    String?   @map("error_message")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  queuedAt        DateTime? @map("queued_at")
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
 
   user     User          @relation(fields: [userId], references: [id])
   org      Organization? @relation(fields: [orgId], references: [id])

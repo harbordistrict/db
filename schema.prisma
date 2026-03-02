@@ -106,6 +106,7 @@ model AIModel {
   slug            String   @unique
   name            String
   provider        String
+  imageTag        String?  @map("image_tag")
   mode            String   @default("batch") // "batch" | "interactive"
   description     String?
   longDescription String?  @map("long_description")

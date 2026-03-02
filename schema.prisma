@@ -225,6 +225,7 @@ model JobComment {
   userId    String   @map("user_id")
   orgId     String?  @map("org_id")
   parentId  String?  @map("parent_id")
+  anchor    String?  @map("anchor")
   body      String
   createdAt DateTime @default(now()) @map("created_at")
 

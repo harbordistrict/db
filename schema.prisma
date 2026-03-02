@@ -14,7 +14,8 @@ model User {
   id          String   @id @default(uuid())
   email       String   @unique
   password    String?
-  name        String?
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
   systemAdmin Boolean  @default(false) @map("system_admin")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -47,12 +48,16 @@ model Organization {
   id        String   @id @default(uuid())
   name      String
   slug      String   @unique
+  avatarUrl String?  @map("avatar_url")
+  createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  memberships OrgMembership[]
-  invitations OrgInvitation[]
-  jobs        Job[]
+  memberships   OrgMembership[]
+  invitations   OrgInvitation[]
+  jobs          Job[]
+  creditLedgers CreditLedger[]
+  comments      JobComment[]
 
   @@map("organizations")
 }
@@ -61,13 +66,15 @@ enum OrgRole {
   owner
   admin
   member
+  viewer
 }
 
 model OrgMembership {
-  id     String  @id @default(uuid())
-  userId String  @map("user_id")
-  orgId  String  @map("org_id")
-  role   OrgRole @default(member)
+  id       String   @id @default(uuid())
+  userId   String   @map("user_id")
+  orgId    String   @map("org_id")
+  role     OrgRole  @default(member)
+  joinedAt DateTime @default(now()) @map("joined_at")
 
   user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -77,12 +84,15 @@ model OrgMembership {
 }
 
 model OrgInvitation {
-  id        String   @id @default(uuid())
-  orgId     String   @map("org_id")
-  token     String   @unique @default(uuid())
-  role      OrgRole  @default(member)
-  expiresAt DateTime @map("expires_at")
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String    @id @default(uuid())
+  orgId      String    @map("org_id")
+  email      String?
+  token      String    @unique @default(uuid())
+  role       OrgRole   @default(member)
+  invitedBy  String?   @map("invited_by")
+  acceptedAt DateTime? @map("accepted_at")
+  expiresAt  DateTime  @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
@@ -125,9 +135,10 @@ model AIModel {
 }
 
 model UserFavorite {
-  id      String @id @default(uuid())
-  userId  String @map("user_id")
-  modelId String @map("model_id")
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  modelId   String   @map("model_id")
+  createdAt DateTime @default(now()) @map("created_at")
 
   user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   model AIModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
@@ -145,24 +156,27 @@ enum JobStatus {
   completed
   failed
   cancelled
+  timed_out
 }
 
 model Job {
-  id              String    @id @default(uuid())
-  userId          String    @map("user_id")
-  orgId           String?   @map("org_id")
-  modelId         String    @map("model_id")
-  status          JobStatus @default(pending)
-  inputPayload    Json      @map("input_payload")
-  resultPayload   Json?     @map("result_payload")
-  creditCost      Decimal   @map("credit_cost") @db.Decimal(10, 2)
-  actualCredits   Decimal?  @map("actual_credits") @db.Decimal(10, 2)
-  runtimeSeconds  Int?      @map("runtime_seconds")
-  errorMessage    String?   @map("error_message")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  queuedAt        DateTime? @map("queued_at")
-  startedAt       DateTime? @map("started_at")
-  completedAt     DateTime? @map("completed_at")
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  orgId            String?   @map("org_id")
+  modelId          String    @map("model_id")
+  status           JobStatus @default(pending)
+  inputPayload     Json      @map("input_payload")
+  resultPayload    Json?     @map("result_payload")
+  creditCost       Decimal   @map("credit_cost") @db.Decimal(10, 2)
+  estimatedCredits Decimal?  @map("estimated_credits") @db.Decimal(10, 2)
+  actualCredits    Decimal?  @map("actual_credits") @db.Decimal(10, 2)
+  runtimeOverride  Json?     @map("runtime_override")
+  runtimeSeconds   Int?      @map("runtime_seconds")
+  errorMessage     String?   @map("error_message")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  queuedAt         DateTime? @map("queued_at")
+  startedAt        DateTime? @map("started_at")
+  completedAt      DateTime? @map("completed_at")
 
   user     User          @relation(fields: [userId], references: [id])
   org      Organization? @relation(fields: [orgId], references: [id])
@@ -181,19 +195,23 @@ enum CreditTxType {
   JOB_RESERVE
   JOB_SETTLE
   JOB_REFUND
+  JOB_CHARGE
+  TOP_UP
 }
 
 model CreditLedger {
   id          String       @id @default(uuid())
   userId      String       @map("user_id")
+  orgId       String?      @map("org_id")
   type        CreditTxType
   amount      Decimal      @db.Decimal(10, 2)
   description String?
   jobId       String?      @map("job_id")
   createdAt   DateTime     @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id])
-  job  Job? @relation(fields: [jobId], references: [id])
+  user User          @relation(fields: [userId], references: [id])
+  org  Organization? @relation(fields: [orgId], references: [id])
+  job  Job?          @relation(fields: [jobId], references: [id])
 
   @@map("credit_ledger")
 }
@@ -204,11 +222,16 @@ model JobComment {
   id        String   @id @default(uuid())
   jobId     String   @map("job_id")
   userId    String   @map("user_id")
+  orgId     String?  @map("org_id")
+  parentId  String?  @map("parent_id")
   body      String
   createdAt DateTime @default(now()) @map("created_at")
 
-  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id])
+  job     Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id])
+  org     Organization? @relation(fields: [orgId], references: [id])
+  parent  JobComment?   @relation("CommentThread", fields: [parentId], references: [id])
+  replies JobComment[]  @relation("CommentThread")
 
   @@map("job_comments")
 }

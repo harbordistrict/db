@@ -18,6 +18,7 @@ const models: Array<{
   tags: string[];
   costPerRun: number;
   creditsPerMin?: number;
+  imageTag?: string;
   year?: number;
   version?: string;
   licenseType?: string;
@@ -1071,6 +1072,38 @@ const models: Array<{
     ],
     outputs: [
       { key: 'model_file', label: '3D Model', type: 'file_download' },
+    ],
+  },
+
+  // ── Ollama (local inference) ───────────────────────────────────────────────
+  {
+    name: 'TinyLlama 1.1B',
+    provider: 'ollama',
+    mode: 'batch',
+    imageTag: 'tinyllama',
+    description: 'Ultra-lightweight 1.1B parameter model for local testing via Ollama. Fast CPU inference.',
+    longDescription: 'TinyLlama is a compact 1.1 billion parameter language model trained on 3 trillion tokens. Despite its small size, it delivers surprisingly coherent text generation and basic instruction following. Runs locally via Ollama with no GPU required — ideal for testing inference pipelines end-to-end.',
+    tags: ['llm', 'text-generation', 'open-source', 'local', 'fast'],
+    costPerRun: 0,
+    creditsPerMin: 0.01,
+    year: 2024,
+    version: '1.1',
+    licenseType: 'Apache 2.0',
+    huggingfaceUrl: 'https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0',
+    runtimeConfig: { maxRuntimeSecs: 600, gpuMemoryGb: 0 },
+    examples: [
+      { title: 'Simple question', inputs: { prompt: 'What is the capital of France?' } },
+      { title: 'Creative writing', inputs: { prompt: 'Write a haiku about programming.' } },
+    ],
+    inputs: [
+      { key: 'prompt', label: 'Prompt', type: 'textarea', required: true, placeholder: 'Enter your prompt…', maxLength: 4000 },
+    ],
+    params: [
+      { key: 'temperature', label: 'Temperature', type: 'slider', default: 0.7, min: 0, max: 2, step: 0.05, group: 'Generation' },
+      { key: 'max_tokens', label: 'Max Tokens', type: 'integer', default: 512, min: 1, max: 2048, group: 'Generation' },
+    ],
+    outputs: [
+      { key: 'text', label: 'Response', type: 'markdown' },
     ],
   },
 ];
